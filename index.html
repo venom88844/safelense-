@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Safe Lens — DCIM & Link Safety Scanner (AI + Merkle Proof)</title>
+  <style>
+/* Safe lens — styles */
+:root{
+  --bg:#0b0d12;
+  --panel:#11151d;
+  --card:#151b26;
+  --muted:#8ea0b5;
+  --text:#e7eefb;
+  --accent:#6da8ff;
+  --accent2:#5ce1e6;
+  --warn:#ffd166;
+  --danger:#ff6b6b;
+  --ok:#4cd97b;
+  --border:#233045;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --radius:18px;
+  --radius-sm:12px;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial;
+  background:linear-gradient(180deg, #0b0d12, #0a111d);
+  color:var(--text);
+}
+
+.app-header{
+  padding:28px 20px 10px;
+  display:flex; flex-direction:column; gap:8px; align-items:flex-start;
+}
+.brand{display:flex; gap:12px; align-items:center}
+.logo{width:28px; height:28px; fill:var(--accent)}
+h1{font-size:24px; margin:0}
+.tagline{margin:0; color:var(--muted)}
+
+main{padding:10px 20px 80px; max-width:1200px; margin:0 auto}
+
+.tabs{display:flex; gap:10px; margin:14px 0 18px}
+.tab{
+  background:var(--panel);
+  border:1px solid var(--border);
+  color:var(--text);
+  padding:10px 14px;
+  border-radius:var(--radius-sm);
+  cursor:pointer;
+  box-shadow:var(--shadow);
+}
+.tab.active{outline:2px solid var(--accent); background:linear-gradient(180deg,#141b27,#0f1622)}
+
+.panel{display:block}
+.panel[hidden]{display:none}
+
+.card{
+  background:linear-gradient(180deg,#151b26,#101621);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:18px;
+  box-shadow:var(--shadow);
+}
+.muted{color:var(--muted)}
+
+.controls{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin:10px 0 8px}
+.picker{display:flex; gap:10px; align-items:center}
+.toggles{display:flex; gap:16px; align-items:center}
+
+button{
+  border:none; cursor:pointer; font-weight:600; letter-spacing:.2px;
+  padding:10px 14px; border-radius:14px; background:var(--accent); color:#0a0f18;
+  box-shadow:var(--shadow);
+}
+button.secondary{background:var(--accent2); color:#07121b}
+button.ghost{background:transparent; color:var(--muted); border:1px dashed var(--border)}
+
+.dropzone{
+  border:2px dashed var(--border); border-radius:var(--radius); padding:26px; text-align:center;
+  color:var(--muted); margin:6px 0 12px; background:rgba(109,168,255,.05)
+}
+
+.progress{position:relative; height:10px; background:#0b111b; border-radius:999px; border:1px solid var(--border); margin:10px 0 10px}
+#progressBar{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:999px; transition:width .2s ease}
+#progressText{display:block; margin-top:8px; color:var(--muted); font-size:13px}
+
+.stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:12px 0}
+.stat{
+  background:linear-gradient(180deg,#121a26,#0e1622);
+  border:1px solid var(--border); border-radius:16px; padding:12px; text-align:center
+}
+.stat span{font-size:22px; font-weight:800; display:block}
+.stat small{color:var(--muted)}
+
+.table-wrap{overflow:auto; border:1px solid var(--border); border-radius:14px; margin-top:10px}
+table{width:100%; border-collapse:separate; border-spacing:0}
+thead th{
+  position:sticky; top:0; background:#0f1724; border-bottom:1px solid var(--border); padding:10px; text-align:left; font-size:13px; color:#b7c6da
+}
+tbody td{padding:10px; border-bottom:1px solid #142033; font-size:14px}
+tbody tr:hover{background:#0f1623}
+.badge{display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; margin:2px; border:1px solid var(--border); color:#c9d8f0}
+.badge.warn{background:rgba(255,209,102,.1); color:#ffd166}
+.badge.danger{background:rgba(255,107,107,.1); color:#ff6b6b}
+.badge.ok{background:rgba(76,217,123,.1); color:#4cd97b}
+
+.safety{
+  font-weight:800; display:inline-flex; gap:8px; align-items:center
+}
+.safety .bar{height:8px; width:120px; background:#08111d; border:1px solid var(--border); border-radius:999px; overflow:hidden}
+.safety .bar > i{display:block; height:100%; width:0%}
+
+.actions{display:flex; gap:10px; align-items:center; margin-top:12px}
+
+textarea#urlsInput{
+  width:100%; min-height:160px; border-radius:12px; padding:12px; background:#0f1623; border:1px solid var(--border); color:var(--text);
+  resize:vertical; font-size:14px
+}
+
+.proof{
+  background:#0f1623; border:1px solid var(--border); border-radius:12px; padding:12px; min-height:140px; white-space:pre-wrap; word-break:break-word
+}
+
+.footer{max-width:1200px; margin:0 auto; padding:22px 20px 40px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="logo"><path d="M12 2l3.5 7.1L23 9l-5.5 5.4L18.9 22 12 18.6 5.1 22l1.4-7.6L1 9l7.5--.9L12 2z"></path></svg>
+      <h1>Blockchain Merkal Data</h1>
+    </div>
+    <p class="tagline">DCIM file scan + link safety check — AI heuristics & Merkle integrity proof (blockchain-ready)</p>
+  </header>
+
+  <main>
+    <nav class="tabs" role="tablist" aria-label="safe lens sections">
+      <button id="tab-dcim" class="tab active" role="tab" aria-controls="panel-dcim" aria-selected="true">📸 DCIM Scanner</button>
+      <button id="tab-links" class="tab" role="tab" aria-controls="panel-links" aria-selected="false">🔗 Link Safety</button>
+      <button id="tab-proof" class="tab" role="tab" aria-controls="panel-proof" aria-selected="false">🧾 Merkle Proof</button>
+    </nav>
+
+    <!-- DCIM PANEL -->
+    <section id="panel-dcim" class="panel active" role="tabpanel" aria-labelledby="tab-dcim">
+      <div class="card">
+        <h2>Scan your DCIM or media folder</h2>
+        <p class="muted">Select a folder (recommended: <strong>DCIM</strong>). We check file signatures (magic bytes), extension mismatches, double extensions, odd unicode, duplicates by SHA-256, and compute a Merkle root for integrity anchoring.</p>
+
+        <div class="controls">
+          <div class="picker">
+            <input id="dirPicker" type="file" webkitdirectory multiple hidden />
+            <button id="btnPick">Select Folder</button>
+            <button id="btnDropToggle" class="secondary">Drag & Drop</button>
+            <button id="btnClear" class="ghost">Clear</button>
+          </div>
+
+          <div class="toggles">
+            <label><input type="checkbox" id="optHash" checked /> Compute SHA-256</label>
+            <label><input type="checkbox" id="optMagic" checked /> Deep signature (magic bytes)</label>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone" hidden>
+          <p>Drop a folder or files here…</p>
+        </div>
+
+        <div class="progress">
+          <div id="progressBar"></div>
+          <span id="progressText">Idle</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><span id="statFiles">0</span><small>Files</small></div>
+          <div class="stat"><span id="statDupes">0</span><small>Duplicates</small></div>
+          <div class="stat"><span id="statIssues">0</span><small>Flagged</small></div>
+          <div class="stat"><span id="statMerkle">—</span><small>Merkle Root</small></div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="filesTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>File</th>
+                <th>Size</th>
+                <th>Ext</th>
+                <th>Magic</th>
+                <th>SHA-256 (first 12)</th>
+                <th>Issues</th>
+                <th>Safety</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="actions">
+          <button id="btnExportJSON">Export JSON</button>
+          <button id="btnExportCSV" class="secondary">Export CSV</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LINKS PANEL -->
+    <section id="panel-links" class="panel" role="tabpanel" aria-labelledby="tab-links" hidden>
+      <div class="card">
+        <h2>Check link safety</h2>
+        <p class="muted">Paste one URL per line. We score risk using AI-style heuristics: suspicious TLDs, length, IDN/punycode, IP hosts, “@”, ports, keywords, http vs https, and more. Output includes reasons and 0–100 safety rating.</p>
+        <textarea id="urlsInput" placeholder="https://example.com\nhttp://xn--pple-43d.com/login\nhttp://198.51.100.22/paypal"></textarea>
+        <div class="actions">
+          <button id="btnScanLinks">Scan Links</button>
+          <button id="btnPaste" class="secondary">Paste from Clipboard</button>
+          <button id="btnClearLinks" class="ghost">Clear</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="linksTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>URL</th>
+                <th>Host</th>
+                <th>Issues</th>
+                <th>Safety</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROOF PANEL -->
+    <section id="panel-proof" class="panel" role="tabpanel" aria-labelledby="tab-proof" hidden>
+      <div class="card">
+        <h2>Integrity proof (Merkle tree)</h2>
+        <p class="muted">Export a signed snapshot of scan results including file hashes and a Merkle root. You can later re-load to verify integrity. The root can be anchored on-chain (e.g., via any timestamping service). This makes the tool <em>blockchain-ready</em>.</p>
+        <div class="actions">
+          <button id="btnMakeProof">Create Proof JSON</button>
+          <input id="proofFile" type="file" accept="application/json" hidden />
+          <button id="btnLoadProof" class="secondary">Load & Verify Proof</button>
+        </div>
+        <pre id="proofOutput" class="proof"></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>Built BY</strong> — Raheem, Ali , Akshata and Simran</p>
+  </footer>
+
+  <script>
+/* SafeLens — DCIM & Link Safety Scanner (AI + Merkle Proof)
+   Pure client-side. No external deps.
+*/
+
+// ===== DOM HELPERS =====
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+function bytesToHuman(n){
+  if(n < 1024) return `${n} B`;
+  const units = ["KB","MB","GB","TB"];
+  let i=-1;
+  do{ n = n/1024; i++; } while(n>=1024 && i<units.length-1);
+  return `${n.toFixed(2)} ${units[i]}`;
+}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+// ===== CRYPTO UTILS (SHA-256 & Merkle) =====
+async function sha256Bytes(buf){
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return new Uint8Array(hash);
+}
+function hexFromBytes(bytes){
+  return [...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function bytesFromHex(hex){
+  if(hex.length%2!==0) throw new Error("hex length must be even");
+  const out = new Uint8Array(hex.length/2);
+  for(let i=0;i<out.length;i++) out[i]=parseInt(hex.substr(i*2,2),16);
+  return out;
+}
+async function merkleRoot(hexHashes){
+  if(hexHashes.length===0) return null;
+  let layer = hexHashes.slice();
+  while(layer.length > 1){
+    const next = [];
+    for(let i=0;i<layer.length;i+=2){
+      const a = layer[i];
+      const b = layer[i+1] || layer[i]; // duplicate last if odd
+      const concat = new Uint8Array(bytesFromHex(a).length + bytesFromHex(b).length);
+      concat.set(bytesFromHex(a), 0);
+      concat.set(bytesFromHex(b), bytesFromHex(a).length);
+      const h = await sha256Bytes(concat);
+      next.push(hexFromBytes(h));
+    }
+    layer = next;
+  }
+  return layer[0];
+}
+
+// ===== MAGIC BYTE SIGNATURES =====
+async function sniffMagic(file){
+  const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  // JPEG
+  if(head[0]===0xFF && head[1]===0xD8 && head[2]===0xFF) return {mime:"image/jpeg", sig:"JPEG"};
+  // PNG
+  if(head[0]===0x89 && head[1]===0x50 && head[2]===0x4E && head[3]===0x47 && head[4]===0x0D && head[5]===0x0A && head[6]===0x1A && head[7]===0x0A) return {mime:"image/png", sig:"PNG"};
+  // GIF
+  if(head[0]===0x47 && head[1]===0x49 && head[2]===0x46) return {mime:"image/gif", sig:"GIF"};
+  // MP4/HEIF/QuickTime (ftyp)
+  if(head[4]===0x66 && head[5]===0x74 && head[6]===0x79 && head[7]===0x70){
+    // We don't fully parse brands; mark as ISO BMFF family
+    return {mime:"video/mp4", sig:"ISO-BMFF (mp4/mov/heic)"};
+  }
+  // WebM/Matroska
+  if(head[0]===0x1A && head[1]===0x45 && head[2]===0xDF && head[3]===0xA3) return {mime:"video/webm", sig:"Matroska/WebM"};
+  // 3GP? It's ISO-BMFF too; covered above.
+  return {mime:"unknown", sig:"unknown"};
+}
+
+// ===== SAFETY HEURISTICS (files) =====
+function hasDoubleExtension(name){
+  const lower = name.toLowerCase();
+  const parts = lower.split(".");
+  if(parts.length < 3) return false;
+  const last = parts.pop();
+  const prev = parts.pop();
+  const dangerous = ["exe","scr","bat","cmd","js","vbs","ps1","msi","apk"];
+  return dangerous.includes(last) && ["jpg","jpeg","png","gif","mp4","mov","heic","webm"].includes(prev);
+}
+function invisibleUnicodePresent(name){
+  // detect zero-width characters and RTL marks
+  return /[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/.test(name);
+}
+function extOf(name){
+  const m = /\.([^.]+)$/.exec(name.toLowerCase());
+  return m ? m[1] : "";
+}
+function rateFileSafety({name, size, ext, magicMime, hashHex, flags}){
+  // 0–100 safety. Start 100, minus penalties
+  let score = 100;
+  if(size===0) { score -= 40; flags.push(badge("Zero-byte file","danger")); }
+  if(hasDoubleExtension(name)) { score -= 50; flags.push(badge("Double extension","danger")); }
+  if(invisibleUnicodePresent(name)) { score -= 25; flags.push(badge("Invisible Unicode","warn")); }
+  const mismatch = mimeMismatch(ext, magicMime);
+  if(mismatch) { score -= 35; flags.push(badge("Ext/Magic mismatch","danger")); }
+  if(ext==="" ) { score -= 10; flags.push(badge("No extension","warn")); }
+  if(size>0 && size<1024) { score -= 5; flags.push(badge("Tiny file","warn")); }
+  // Filetype allowlist bonus
+  if(["jpg","jpeg","png","gif","mp4","mov","webm","heic","3gp","avi"].includes(ext) && magicMime!=="unknown"){
+    score += 2;
+  }
+  score = Math.max(0, Math.min(100, score));
+  return score;
+}
+function mimeMismatch(ext, magicMime){
+  if(magicMime==="unknown") return false; // unknown—can't compare
+  const map = {
+    jpg:"image/jpeg", jpeg:"image/jpeg",
+    png:"image/png", gif:"image/gif",
+    mp4:"video/mp4", mov:"video/mp4", m4v:"video/mp4",
+    webm:"video/webm", heic:"video/mp4", heif:"video/mp4",
+    avi:"video/avi", // not strictly accurate; avi magic isn't handled
+    "3gp":"video/mp4"
+  };
+  const expected = map[ext];
+  return expected && expected!==magicMime;
+}
+function badge(text, type="warn"){
+  return `<span class="badge ${type}">${text}</span>`;
+}
+
+// ===== LINK RISK (AI-style heuristics via logistic) =====
+const riskyTLD = new Set(["zip","mov","top","click","country","gq","work","tk","ml","cf"]);
+const brandKeywords = ["bank","wallet","apple","icloud","google","gmail","facebook","instagram","whatsapp","telegram","paytm","phonepe","pay","upi","amazon","microsoft","outlook","netflix","flipkart","sbi","icici","hdfc","razorpay","binance","okx","bybit"];
+
+function isIP(host){
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(host);
+}
+function hasManyHyphens(host){ return (host.match(/-/g)||[]).length >= 4; }
+function hasManyDigits(host){ return (host.match(/\d/g)||[]).length >= 6; }
+function puny(host){ return host.includes("xn--"); }
+
+function sigmoid(x){ return 1/(1+Math.exp(-x)); }
+
+function scoreUrl(url){
+  let issues = [];
+  let u;
+  try{ u = new URL(url.trim()); }
+  catch(e){ return {url, host:"—", issues:[badge("Invalid URL","danger")], safety: 0, verdict:"Blocked"}; }
+
+  const host = u.hostname;
+  const tld = host.split(".").pop().toLowerCase();
+  const path = u.pathname + u.search + u.hash;
+
+  // Features
+  const feats = {
+    bias: -1.0, // negative bias => default safer
+    http: u.protocol === "http:",
+    lenLong: url.length > 80,
+    manySubs: host.split(".").length > 3,
+    ipHost: isIP(host),
+    hasAt: url.includes("@"),
+    hasPort: u.port !== "",
+    punycode: puny(host),
+    manyHyphens: hasManyHyphens(host),
+    manyDigits: hasManyDigits(host),
+    riskyTld: riskyTLD.has(tld),
+    dataJs: /^data:|^javascript:/i.test(url),
+    brandBait: brandKeywords.some(k => host.includes(k) || path.toLowerCase().includes(k))
+  };
+
+  // Weights (tuned heuristically)
+  const w = {
+    bias: feats.bias,
+    http: 1.2, lenLong: 0.8, manySubs: 0.7, ipHost: 1.6, hasAt: 1.0, hasPort: 0.6,
+    punycode: 1.3, manyHyphens: 0.7, manyDigits: 0.5, riskyTld: 1.1, dataJs: 3.0, brandBait: 1.4
+  };
+  let z = 0;
+  z += w.bias;
+  for(const k of Object.keys(feats)){
+    if(k==="bias") continue;
+    z += (feats[k] ? w[k] : 0);
+  }
+  const risk = sigmoid(z); // 0..1
+  const safety = Math.round((1 - risk) * 100);
+
+  // Issues list
+  if(feats.http) issues.push(badge("HTTP (no TLS)","warn"));
+  if(feats.lenLong) issues.push(badge("Very long URL","warn"));
+  if(feats.manySubs) issues.push(badge("Many subdomains","warn"));
+  if(feats.ipHost) issues.push(badge("IP host","danger"));
+  if(feats.hasAt) issues.push(badge("@ in URL","danger"));
+  if(feats.hasPort) issues.push(badge("Custom port","warn"));
+  if(feats.punycode) issues.push(badge("Punycode/IDN","danger"));
+  if(feats.manyHyphens) issues.push(badge("Many hyphens","warn"));
+  if(feats.manyDigits) issues.push(badge("Many digits","warn"));
+  if(feats.riskyTld) issues.push(badge(`.${tld} TLD`,`warn`));
+  if(feats.dataJs) issues.push(badge("data:/javascript:","danger"));
+  if(feats.brandBait) issues.push(badge("Brand keywords","warn"));
+
+  const verdict = safety >= 85 ? "Safe" : safety >= 60 ? "Caution" : "Blocked";
+  return {url, host, issues, safety, verdict};
+}
+
+// ===== UI STATE =====
+const state = {
+  files: [],      // { idx, file, name, size, ext, magicMime, hashHex, safety, flags:[] }
+  merkle: null
+};
+
+// ===== RENDER HELPERS =====
+function renderProgress(done, total, msg=""){
+  const pct = total ? Math.round((done/total)*100) : 0;
+  $("#progressBar").style.width = pct + "%";
+  $("#progressText").textContent = msg || (done===0 ? "Idle" : `${done}/${total} files…`);
+}
+function renderStats(){
+  $("#statFiles").textContent = state.files.length;
+  $("#statDupes").textContent = countDuplicates();
+  $("#statIssues").textContent = state.files.reduce((a,f)=> a + (f.flags?.some(x=>/danger|warn/.test(x)) ? 1 : 0), 0);
+  $("#statMerkle").textContent = state.merkle || "—";
+}
+function countDuplicates(){
+  const seen = new Map();
+  let dupes = 0;
+  for(const f of state.files){
+    if(!f.hashHex) continue;
+    if(seen.has(f.hashHex)) dupes++;
+    else seen.set(f.hashHex, true);
+  }
+  return dupes;
+}
+function safetyBarHTML(score){
+  const color = score>=85 ? "ok" : score>=60 ? "warn" : "danger";
+  return `<div class="safety"><div class="bar"><i style="width:${score}%; background:linear-gradient(90deg, var(--ok), var(--warn), var(--danger));"></i></div><span class="badge ${color}">${score}</span></div>`;
+}
+function addFileRow(f){
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td>${f.idx}</td>
+    <td title="${f.name}">${f.name.split("/").pop()}</td>
+    <td>${bytesToHuman(f.size)}</td>
+    <td>${f.ext || "—"}</td>
+    <td>${f.magicMime || "—"}</td>
+    <td>${f.hashHex ? f.hashHex.slice(0,12) : "—"}</td>
+    <td>${(f.flags||[]).join(" ") || '<span class="badge ok">OK</span>'}</td>
+    <td>${safetyBarHTML(f.safety)}</td>
+  `;
+  $("#filesTable tbody").appendChild(tr);
+}
+
+// ===== FILE SCAN PIPELINE =====
+async function scanFiles(fileList){
+  state.files = [];
+  $("#filesTable tbody").innerHTML = "";
+  renderProgress(0, fileList.length, "Preparing…");
+  let done = 0;
+
+  for(const [i, file] of Array.from(fileList).entries()){
+    const rec = { idx:i+1, file, name:file.webkitRelativePath || file.name, size:file.size, flags:[] };
+    rec.ext = extOf(rec.name);
+    const doMagic = $("#optMagic").checked;
+    const doHash = $("#optHash").checked;
+    try{
+      rec.magicMime = doMagic ? (await sniffMagic(file)).mime : "unknown";
+    }catch{ rec.magicMime = "unknown"; rec.flags.push(badge("Magic read error","warn")); }
+
+    try{
+      if(doHash){
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        // For large files, hash stream? Use full buffer for simplicity
+        rec.hashHex = hexFromBytes(await sha256Bytes(bytes));
+      }
+    }catch{ rec.hashHex = null; rec.flags.push(badge("Hash error","warn")); }
+
+    rec.safety = rateFileSafety(rec);
+    state.files.push(rec);
+    addFileRow(rec);
+
+    done++;
+    if(done % 10 === 0) await sleep(0); // yield to UI
+    renderProgress(done, fileList.length);
+  }
+
+  // compute merkle (of hashHex or names if no hash)
+  const leaves = state.files.map(f => f.hashHex || hexFromBytes(new TextEncoder().encode(f.name)).slice(0,64));
+  state.merkle = await merkleRoot(leaves);
+  renderStats();
+  renderProgress(done, fileList.length, "Scan complete");
+}
+
+// ===== EXPORTS =====
+function exportJSON(){
+  const payload = {
+    tool: "SafeLens",
+    version: "1.0.0",
+    when: new Date().toISOString(),
+    merkleRoot: state.merkle,
+    files: state.files.map(f => ({
+      idx: f.idx, name: f.name, size: f.size, ext: f.ext, magicMime: f.magicMime,
+      hashHex: f.hashHex, safety: f.safety, flags: f.flags
+    }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "safelens-scan.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportCSV(){
+  const head = ["idx","name","size","ext","magicMime","hashHex","safety"];
+  const rows = [head.join(",")];
+  for(const f of state.files){
+    const vals = [f.idx, `"${f.name.replace(/"/g,'""')}"`, f.size, f.ext, f.magicMime, f.hashHex || "", f.safety];
+    rows.push(vals.join(","));
+  }
+  const blob = new Blob([rows.join("\n")], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "safelens-scan.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ===== PROOF JSON =====
+async function makeProof(){
+  if(!state.files.length){ $("#proofOutput").textContent = "No scan yet. Run DCIM scan first."; return; }
+  const leaves = state.files.map(f => f.hashHex || hexFromBytes(new TextEncoder().encode(f.name)).slice(0,64));
+  const root = await merkleRoot(leaves);
+  const proof = {
+    tool: "SafeLens",
+    version: "1.0.0",
+    created: new Date().toISOString(),
+    merkleRoot: root,
+    leafCount: leaves.length,
+    note: "Anchor this Merkle root on-chain using any timestamping/notary service. Reload this JSON to verify later."
+  };
+  const blob = new Blob([JSON.stringify(proof, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "safelens-proof.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("#proofOutput").textContent = JSON.stringify(proof, null, 2);
+}
+async function loadProof(file){
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(data.tool!=="SafeLens" || !data.merkleRoot){ $("#proofOutput").textContent = "Invalid proof file."; return; }
+    // Recompute current root if we have files, else just show proof
+    let msg = `Loaded proof:\n${JSON.stringify(data,null,2)}\n`;
+    if(state.files.length){
+      const leaves = state.files.map(f => f.hashHex || hexFromBytes(new TextEncoder().encode(f.name)).slice(0,64));
+      const currentRoot = await merkleRoot(leaves);
+      msg += `\nCurrent scan Merkle root: ${currentRoot}\n`;
+      msg += currentRoot === data.merkleRoot ? "✅ Matches proof." : "❌ Does not match proof.";
+    }else{
+      msg += "\nTip: Run a scan to compare current files to this proof.";
+    }
+    $("#proofOutput").textContent = msg;
+  }catch(e){
+    $("#proofOutput").textContent = "Failed to read proof: " + e.message;
+  }
+}
+
+// ===== EVENT WIRING =====
+function switchTab(toId){
+  $$(".tab").forEach(b=>b.classList.remove("active"));
+  $$(".panel").forEach(p=>p.setAttribute("hidden",""));
+  document.getElementById("tab-"+toId).classList.add("active");
+  const panel = document.getElementById("panel-"+toId);
+  panel.removeAttribute("hidden");
+  panel.classList.add("active");
+}
+
+$("#tab-dcim").addEventListener("click",()=>switchTab("dcim"));
+$("#tab-links").addEventListener("click",()=>switchTab("links"));
+$("#tab-proof").addEventListener("click",()=>switchTab("proof"));
+
+$("#btnPick").addEventListener("click", ()=> $("#dirPicker").click());
+$("#dirPicker").addEventListener("change", e => {
+  const files = e.target.files;
+  if(files && files.length) scanFiles(files);
+});
+
+$("#btnDropToggle").addEventListener("click", ()=>{  
+  const dz = $("#dropzone");
+  dz.hidden = !dz.hidden;
+});
+
+// Drag & drop
+const dz = $("#dropzone");
+["dragenter","dragover"].forEach(ev => dz.addEventListener(ev, e=>{e.preventDefault(); dz.classList.add("hover");}));
+["dragleave","drop"].forEach(ev => dz.addEventListener(ev, e=>{e.preventDefault(); dz.classList.remove("hover");}));
+dz.addEventListener("drop", e=>{
+  const items = e.dataTransfer.items;
+  if(items && items.length && "webkitGetAsEntry" in items[0]){
+    // Traverse directories (webkit)
+    const entries = [];
+    for(const it of items){
+      const entry = it.webkitGetAsEntry && it.webkitGetAsEntry();
+      if(entry) entries.push(entry);
+    }
+    const files = [];
+    const traverse = (entry, path="") => new Promise(resolve=>{
+      if(entry.isFile){
+        entry.file(file=>{ file.webkitRelativePath = path + entry.name; files.push(file); resolve(); });
+      }else if(entry.isDirectory){
+        const reader = entry.createReader();
+        reader.readEntries(async list=>{
+          for(const child of list){
+            await traverse(child, path + entry.name + "/");
+          }
+          resolve();
+        });
+      }else resolve();
+    });
+    (async()=>{
+      for(const en of entries){ await traverse(en); }
+      scanFiles(files);
+    })();
+  }else{
+    // Fallback
+    const files = e.dataTransfer.files;
+    if(files && files.length) scanFiles(files);
+  }
+});
+
+$("#btnClear").addEventListener("click", ()=>{
+  state.files = [];
+  state.merkle = null;
+  $("#filesTable tbody").innerHTML = "";
+  renderStats();
+  renderProgress(0, 0, "Idle");
+});
+
+$("#btnExportJSON").addEventListener("click", exportJSON);
+$("#btnExportCSV").addEventListener("click", exportCSV);
+
+// Link scanning
+$("#btnScanLinks").addEventListener("click", ()=>{
+  const lines = $("#urlsInput").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const tbody = $("#linksTable tbody");
+  tbody.innerHTML = "";
+  lines.forEach((line, i)=>{
+    const res = scoreUrl(line);
+    const tr = document.createElement("tr");
+    const verdictBadge = res.verdict==="Safe" ? "ok" : res.verdict==="Caution" ? "warn" : "danger";
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td title="${res.url}"><a href="${res.url}" target="_blank" rel="noopener noreferrer">${res.url.length>60?res.url.slice(0,57)+'…':res.url}</a></td>
+      <td>${res.host}</td>
+      <td>${res.issues.join(" ") || '<span class="badge ok">No obvious issues</span>'}</td>
+      <td>${safetyBarHTML(res.safety)}</td>
+      <td><span class="badge ${verdictBadge}">${res.verdict}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+});
+$("#btnPaste").addEventListener("click", async ()=>{
+  try{
+    const txt = await navigator.clipboard.readText();
+    $("#urlsInput").value = txt;
+  }catch{ alert("Clipboard read failed. Paste manually (Ctrl/Cmd+V)."); }
+});
+$("#btnClearLinks").addEventListener("click", ()=> $("#urlsInput").value = "");
+
+// Proof
+$("#btnMakeProof").addEventListener("click", makeProof);
+$("#btnLoadProof").addEventListener("click", ()=> $("#proofFile").click());
+$("#proofFile").addEventListener("change", e => {
+  if(e.target.files && e.target.files[0]) loadProof(e.target.files[0]);
+});
+
+// Initial stats
+renderStats();
+renderProgress(0,0,"Idle");
+  </script>
+</body>
+</html>
